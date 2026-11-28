@@ -1,0 +1,45 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: rentek
+      POSTGRES_USER: ${POSTGRES_USER:-rentek}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rentek_local_only}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - rentek-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rentek} -d rentek"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  n8n:
+    image: n8nio/n8n:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: db
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: rentek
+      DB_POSTGRESDB_USER: ${POSTGRES_USER:-rentek}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:-rentek_local_only}
+      DB_POSTGRESDB_SCHEMA: n8n
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5678/
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - rentek-n8n:/home/node/.n8n
+    restart: unless-stopped
+
+volumes:
+  rentek-postgres:
+  rentek-n8n:

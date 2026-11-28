@@ -1,0 +1,67 @@
+{
+  "name": "Rentek - Asesoría técnica RAG",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "technical-advisor",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "d187cb42-bcd5-44fd-89b7-6c8c3d28012f",
+      "name": "Technical advisor webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [260, 300],
+      "webhookId": "c1aa1f41-1c21-4e16-a123-d293d058ac51"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:3000/api/internal/advisor",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "69f9ef49-5a3f-4e77-a8eb-26bd6a7ef57c",
+      "name": "Ask protected Rentek API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "configure-in-n8n",
+          "name": "Rentek internal API key"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Technical advisor webhook": {
+      "main": [
+        [
+          {
+            "node": "Ask protected Rentek API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "0d6ed108-5760-4bfc-a0f6-3968ad1649bd",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

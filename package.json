@@ -1,0 +1,19 @@
+{
+  "name": "rentek-platform",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace backend run start:dev",
+    "dev:web": "npm --workspace frontend run dev",
+    "build:api": "npm --workspace backend run build",
+    "build:web": "npm --workspace frontend run build",
+    "check:web": "npm --workspace frontend run check",
+    "test:api": "npm --workspace backend run test",
+    "db:migrate": "npm --workspace backend run db:migrate",
+    "db:seed": "npm --workspace backend run db:seed"
+  }
+}
