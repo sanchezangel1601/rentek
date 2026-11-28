@@ -1,5 +1,6 @@
 param(
-    [string]$BuildNumber
+    [string]$BuildNumber,
+    [string]$ApiBaseUrl
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,6 +21,21 @@ foreach ($name in $requiredSigningVariables) {
 if (-not (Test-Path -LiteralPath $env:ANDROID_KEYSTORE_PATH -PathType Leaf)) {
     throw 'ANDROID_KEYSTORE_PATH does not point to an existing keystore file.'
 }
+if ([string]::IsNullOrWhiteSpace($ApiBaseUrl)) {
+    $ApiBaseUrl = $env:RENTEK_API_BASE_URL
+}
+if ([string]::IsNullOrWhiteSpace($ApiBaseUrl)) {
+    throw 'Set RENTEK_API_BASE_URL or pass -ApiBaseUrl with the production HTTPS API URL.'
+}
+try {
+    $apiUri = [Uri]::new($ApiBaseUrl)
+} catch [UriFormatException] {
+    throw 'ApiBaseUrl must be an absolute HTTPS URL.'
+}
+if (-not $apiUri.IsAbsoluteUri -or $apiUri.Scheme -ne 'https') {
+    throw 'ApiBaseUrl must be an absolute HTTPS URL.'
+}
+$ApiBaseUrl = $apiUri.AbsoluteUri.TrimEnd('/')
 
 $pubspecPath = Join-Path $projectRoot 'pubspec.yaml'
 $pubspec = [System.IO.File]::ReadAllText($pubspecPath, [System.Text.Encoding]::UTF8)
@@ -39,9 +55,11 @@ if ($BuildNumber -notmatch '^\d+$' -or [int]$BuildNumber -lt 1) {
     throw 'BuildNumber must be a positive integer.'
 }
 
-flutter build apk --release --build-number $BuildNumber
+flutter build apk --release --build-number $BuildNumber `
+    "--dart-define=RENTEK_API_BASE_URL=$ApiBaseUrl"
 if ($LASTEXITCODE -ne 0) { throw 'Signed APK build failed.' }
-flutter build appbundle --release --build-number $BuildNumber
+flutter build appbundle --release --build-number $BuildNumber `
+    "--dart-define=RENTEK_API_BASE_URL=$ApiBaseUrl"
 if ($LASTEXITCODE -ne 0) { throw 'Signed Android App Bundle build failed.' }
 
 $updatedPubspec = [regex]::Replace(

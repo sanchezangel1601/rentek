@@ -4,8 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../core/theme.dart';
-import '../models/machine.dart';
 import '../services/permission_service.dart';
+import '../viewmodels/catalog_vm.dart';
 import '../viewmodels/rental_vm.dart';
 import '../widgets/common.dart';
 
@@ -18,7 +18,12 @@ class CheckInView extends StatefulWidget {
 }
 
 class _CheckInViewState extends State<CheckInView> {
-  static const _titles = ['1. Horómetro digital', '2. Nivel de diésel', '3. Carrocería y cucharón', '4. Llantas e hidráulico'];
+  static const _titles = [
+    '1. Horómetro digital',
+    '2. Nivel de diésel',
+    '3. Carrocería y cucharón',
+    '4. Llantas e hidráulico'
+  ];
   final List<String?> _photos = List.filled(4, null);
   final List<bool> _signatures = List.filled(2, false);
   XFile? _video;
@@ -29,8 +34,8 @@ class _CheckInViewState extends State<CheckInView> {
     final ok = await context.read<PermissionService>().camera();
     if (!mounted) return;
     if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Necesitas permitir la cámara para grabar el video')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Necesitas permitir la cámara para grabar el video')));
       return;
     }
     final video = await ImagePicker().pickVideo(
@@ -44,11 +49,12 @@ class _CheckInViewState extends State<CheckInView> {
     final ok = await context.read<PermissionService>().camera();
     if (!mounted) return;
     if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Necesitas permitir la cámara para el check-in')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Necesitas permitir la cámara para el check-in')));
       return;
     }
-    final x = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 70);
+    final x = await ImagePicker()
+        .pickImage(source: ImageSource.camera, imageQuality: 70);
     if (x != null) setState(() => _photos[i] = x.path);
   }
 
@@ -61,119 +67,147 @@ class _CheckInViewState extends State<CheckInView> {
   @override
   Widget build(BuildContext context) {
     final rental = context.watch<RentalVM>().byId(widget.rentalId);
-    final machine = machineById(rental.machineId);
+    final machine = context.watch<CatalogVM>().machineForId(rental.machineId);
     final canFinish = _done == 4 && _signatures.every((signed) => signed);
     return Scaffold(
-        appBar: AppBar(title: const Text('Check-in de entrega')),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
-          AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text('Folio ${rental.id}', style: heading(16))),
-              const Tag('Inspección en sitio', color: AppColors.green),
-            ]),
-            const SizedBox(height: 4),
-            Text(machine.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-            Text('Acta fotográfica · ${rental.address}',
-                style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-          ])),
-          const SizedBox(height: 14),
+      appBar: AppBar(title: const Text('Check-in de entrega')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        AppCard(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(Icons.verified_user, color: AppColors.green),
-            const SizedBox(width: 8),
-            Expanded(child: Text('Garantía Rentek: $_done/4 fotos',
-                style: const TextStyle(fontWeight: FontWeight.w700))),
-            Text('Firma ${_signatures.where((s) => s).length}/2',
-                style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+            Expanded(child: Text('Folio ${rental.id}', style: heading(16))),
+            const Tag('Inspección en sitio', color: AppColors.green),
           ]),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(value: _done / 4, color: AppColors.amber, minHeight: 6),
-          const SizedBox(height: 16),
-          Text('Inspección digital de caución', style: heading(18)),
-          const Text('Documenta las 4 tomas para activar tu cobertura de seguro.',
-              style: TextStyle(color: AppColors.muted)),
-          const SizedBox(height: 8),
-          const Text('Cuadrícula de evidencia (4 tomas) · obligatoria',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-          const SizedBox(height: 14),
-          GridView.count(
-            crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1,
-            children: [
-              for (var i = 0; i < 4; i++)
-                GestureDetector(
-                  onTap: () => _take(i),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _photos[i] != null ? AppColors.green : AppColors.outline, width: 2),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: _photos[i] != null
-                        ? Image.file(File(_photos[i]!), fit: BoxFit.cover)
-                        : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            const Icon(Icons.photo_camera, size: 32, color: AppColors.navy),
-                            const SizedBox(height: 6),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                              child: Text(_titles[i], textAlign: TextAlign.center,
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                            ),
-                          ]),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Video de entrega · opcional', style: heading(15)),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _recordVideo,
-              icon: const Icon(Icons.videocam),
-              label: Text(_video == null ? 'Grabar video (máx. 30 s)' : 'Volver a grabar video'),
-            ),
-            if (_video != null)
-              Text(
-                'Video guardado: ${_video!.path.split(Platform.pathSeparator).last}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: AppColors.muted),
-              ),
-          ])),
-          const SizedBox(height: 14),
-          AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Firmas digitales de conformidad', style: heading(15)),
-            const SizedBox(height: 8),
-            Row(children: [
-              Expanded(child: _SignaturePad(
-                label: 'Firma del cliente',
-                onSigned: (value) => setState(() => _signatures[0] = value),
-              )),
-              const SizedBox(width: 10),
-              Expanded(child: _SignaturePad(
-                label: 'Firma del operador',
-                onSigned: (value) => setState(() => _signatures[1] = value),
-              )),
-            ]),
-          ])),
-          const SizedBox(height: 14),
-          Text(
-            canFinish
-                ? 'Evidencias y firmas completas. Puedes finalizar el check-in.'
-                : 'Completa las 4 fotos y ambas firmas para finalizar.',
-            style: const TextStyle(fontSize: 12, color: AppColors.muted),
-          ),
-          const SizedBox(height: 20),
-          AppButton('Finalizar check-in y liberar máquina', icon: Icons.check_circle,
-              onPressed: canFinish ? _finish : null),
-          TextButton.icon(
-            onPressed: () => context.pop(),
-            icon: const Icon(Icons.arrow_back),
-            label: const Text('Volver a Mis Rentas'),
-          ),
+          const SizedBox(height: 4),
+          Text(machine.name,
+              style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text('Acta fotográfica · ${rental.address}',
+              style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+        ])),
+        const SizedBox(height: 14),
+        Row(children: [
+          const Icon(Icons.verified_user, color: AppColors.green),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text('Garantía Rentek: $_done/4 fotos',
+                  style: const TextStyle(fontWeight: FontWeight.w700))),
+          Text('Firma ${_signatures.where((s) => s).length}/2',
+              style: const TextStyle(fontSize: 12, color: AppColors.muted)),
         ]),
-      );
+        const SizedBox(height: 8),
+        LinearProgressIndicator(
+            value: _done / 4, color: AppColors.amber, minHeight: 6),
+        const SizedBox(height: 16),
+        Text('Inspección digital de caución', style: heading(18)),
+        const Text('Documenta las 4 tomas para activar tu cobertura de seguro.',
+            style: TextStyle(color: AppColors.muted)),
+        const SizedBox(height: 8),
+        const Text('Cuadrícula de evidencia (4 tomas) · obligatoria',
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+        const SizedBox(height: 14),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1,
+          children: [
+            for (var i = 0; i < 4; i++)
+              GestureDetector(
+                onTap: () => _take(i),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                        color: _photos[i] != null
+                            ? AppColors.green
+                            : AppColors.outline,
+                        width: 2),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: _photos[i] != null
+                      ? Image.file(File(_photos[i]!), fit: BoxFit.cover)
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                              const Icon(Icons.photo_camera,
+                                  size: 32, color: AppColors.navy),
+                              const SizedBox(height: 6),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                child: Text(_titles[i],
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600)),
+                              ),
+                            ]),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        AppCard(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Video de entrega · opcional', style: heading(15)),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _recordVideo,
+            icon: const Icon(Icons.videocam),
+            label: Text(_video == null
+                ? 'Grabar video (máx. 30 s)'
+                : 'Volver a grabar video'),
+          ),
+          if (_video != null)
+            Text(
+              'Video guardado: ${_video!.path.split(Platform.pathSeparator).last}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: AppColors.muted),
+            ),
+        ])),
+        const SizedBox(height: 14),
+        AppCard(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Firmas digitales de conformidad', style: heading(15)),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+                child: _SignaturePad(
+              label: 'Firma del cliente',
+              onSigned: (value) => setState(() => _signatures[0] = value),
+            )),
+            const SizedBox(width: 10),
+            Expanded(
+                child: _SignaturePad(
+              label: 'Firma del operador',
+              onSigned: (value) => setState(() => _signatures[1] = value),
+            )),
+          ]),
+        ])),
+        const SizedBox(height: 14),
+        Text(
+          canFinish
+              ? 'Evidencias y firmas completas. Puedes finalizar el check-in.'
+              : 'Completa las 4 fotos y ambas firmas para finalizar.',
+          style: const TextStyle(fontSize: 12, color: AppColors.muted),
+        ),
+        const SizedBox(height: 20),
+        AppButton('Finalizar check-in y liberar máquina',
+            icon: Icons.check_circle, onPressed: canFinish ? _finish : null),
+        TextButton.icon(
+          onPressed: () => context.pop(),
+          icon: const Icon(Icons.arrow_back),
+          label: const Text('Volver a Mis Rentas'),
+        ),
+      ]),
+    );
   }
 }
 
@@ -191,12 +225,15 @@ class _SignaturePadState extends State<_SignaturePad> {
 
   @override
   Widget build(BuildContext context) => Column(children: [
-        Text(widget.label, textAlign: TextAlign.center,
+        Text(widget.label,
+            textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
         const SizedBox(height: 5),
         GestureDetector(
-          onPanStart: (details) => setState(() => _points.add(details.localPosition)),
-          onPanUpdate: (details) => setState(() => _points.add(details.localPosition)),
+          onPanStart: (details) =>
+              setState(() => _points.add(details.localPosition)),
+          onPanUpdate: (details) =>
+              setState(() => _points.add(details.localPosition)),
           onPanEnd: (_) {
             widget.onSigned(_points.whereType<Offset>().length > 2);
             setState(() => _points.add(null));
@@ -209,10 +246,13 @@ class _SignaturePadState extends State<_SignaturePad> {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Stack(children: [
-              Positioned.fill(child: CustomPaint(painter: _SignaturePainter(_points))),
+              Positioned.fill(
+                  child: CustomPaint(painter: _SignaturePainter(_points))),
               if (_points.isEmpty)
-                const Center(child: Text('Firma aquí',
-                    style: TextStyle(fontSize: 11, color: AppColors.muted))),
+                const Center(
+                    child: Text('Firma aquí',
+                        style:
+                            TextStyle(fontSize: 11, color: AppColors.muted))),
               Positioned(
                 right: 2,
                 top: 0,
@@ -251,5 +291,6 @@ class _SignaturePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SignaturePainter oldDelegate) => oldDelegate.points != points;
+  bool shouldRepaint(covariant _SignaturePainter oldDelegate) =>
+      oldDelegate.points != points;
 }

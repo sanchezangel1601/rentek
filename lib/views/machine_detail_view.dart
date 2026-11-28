@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../core/theme.dart';
 import '../core/validators.dart';
-import '../models/machine.dart';
 import '../viewmodels/catalog_vm.dart';
 import '../widgets/common.dart';
 import '../widgets/machine_photo.dart';
@@ -28,7 +27,7 @@ class _MachineDetailViewState extends State<MachineDetailView> {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<CatalogVM>();
-    final m = machineById(widget.machineId);
+    final m = vm.machineForId(widget.machineId);
     return Scaffold(
       appBar: AppBar(title: Text(m.name)),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -60,7 +59,8 @@ class _MachineDetailViewState extends State<MachineDetailView> {
               right: 12,
               bottom: 12,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
@@ -68,7 +68,9 @@ class _MachineDetailViewState extends State<MachineDetailView> {
                 child: const Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.bolt, size: 15, color: AppColors.green),
                   SizedBox(width: 4),
-                  Text('Disponible hoy', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                  Text('Disponible hoy',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                 ]),
               ),
             ),
@@ -77,28 +79,47 @@ class _MachineDetailViewState extends State<MachineDetailView> {
         const SizedBox(height: 14),
         Text(m.name, style: heading(24)),
         const SizedBox(height: 4),
-        Text('${m.category} • ${m.brand}', style: const TextStyle(color: AppColors.muted)),
+        Text('${m.category} • ${m.brand}',
+            style: const TextStyle(color: AppColors.muted)),
         const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8,
+        Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [for (final s in m.specs) Tag(s, color: AppColors.navy)]),
         const SizedBox(height: 16),
         AppCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Detalles del equipo', style: heading(16)),
             const SizedBox(height: 10),
-            const _DetailRow(icon: Icons.inventory_2_outlined, title: 'Estado', value: 'Inspeccionado'),
-            const _DetailRow(icon: Icons.location_on_outlined, title: 'Entrega', value: 'Mérida, menos de 4 h'),
-            const _DetailRow(icon: Icons.engineering_outlined, title: 'Operador', value: 'Disponible'),
-            const _DetailRow(icon: Icons.verified_outlined, title: 'Garantía', value: 'Asistencia en obra'),
+            const _DetailRow(
+                icon: Icons.inventory_2_outlined,
+                title: 'Estado',
+                value: 'Inspeccionado'),
+            const _DetailRow(
+                icon: Icons.location_on_outlined,
+                title: 'Entrega',
+                value: 'Mérida, menos de 4 h'),
+            const _DetailRow(
+                icon: Icons.engineering_outlined,
+                title: 'Operador',
+                value: 'Disponible'),
+            const _DetailRow(
+                icon: Icons.verified_outlined,
+                title: 'Garantía',
+                value: 'Asistencia en obra'),
           ]),
         ),
         const SizedBox(height: 16),
         AppCard(
           child: Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Desde', style: TextStyle(color: AppColors.muted)),
-              Text('${mxn(m.pricePerDay)}/día', style: heading(21)),
-            ])),
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  const Text('Desde', style: TextStyle(color: AppColors.muted)),
+                  Text('${mxn(m.pricePerDay)}/día', style: heading(21)),
+                ])),
             Text('+ operador ${mxn(m.operatorFee)}/día',
                 style: const TextStyle(fontSize: 12, color: AppColors.muted)),
           ]),
@@ -118,7 +139,8 @@ class _DetailRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String value;
-  const _DetailRow({required this.icon, required this.title, required this.value});
+  const _DetailRow(
+      {required this.icon, required this.title, required this.value});
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -126,7 +148,9 @@ class _DetailRow extends StatelessWidget {
         child: Row(children: [
           Icon(icon, size: 20, color: AppColors.amberDark),
           const SizedBox(width: 10),
-          Expanded(child: Text(title, style: const TextStyle(color: AppColors.muted))),
+          Expanded(
+              child:
+                  Text(title, style: const TextStyle(color: AppColors.muted))),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
         ]),
       );

@@ -36,6 +36,8 @@ jobs:
           cache: true
 
       - name: Validate release version
+        env:
+          RENTEK_API_BASE_URL: ${{ vars.RENTEK_API_BASE_URL }}
         shell: bash
         run: |
           version="${RELEASE_VERSION#v}"
@@ -46,6 +48,10 @@ jobs:
           pubspec_version="$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)"
           if [[ "$version" != "$pubspec_version" ]]; then
             echo "Release $version does not match pubspec.yaml version $pubspec_version."
+            exit 1
+          fi
+          if [[ ! "$RENTEK_API_BASE_URL" =~ ^https://[^[:space:]]+$ ]]; then
+            echo "Set the RENTEK_API_BASE_URL Actions variable to the production HTTPS API URL."
             exit 1
           fi
 
@@ -81,10 +87,13 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RENTEK_API_BASE_URL: ${{ vars.RENTEK_API_BASE_URL }}
         run: |
           flutter pub get
-          flutter build apk --release --build-number "$GITHUB_RUN_NUMBER"
-          flutter build appbundle --release --build-number "$GITHUB_RUN_NUMBER"
+          flutter build apk --release --build-number "$GITHUB_RUN_NUMBER" \
+            "--dart-define=RENTEK_API_BASE_URL=$RENTEK_API_BASE_URL"
+          flutter build appbundle --release --build-number "$GITHUB_RUN_NUMBER" \
+            "--dart-define=RENTEK_API_BASE_URL=$RENTEK_API_BASE_URL"
 
       - name: Prepare release files
         shell: bash

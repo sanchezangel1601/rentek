@@ -33,6 +33,19 @@ PostgreSQL escucha solo en localhost. Las migraciones crean las tablas B2B,
 maquinaria/tarifas, reservas con restricción de traslapes, cotizaciones,
 logística y vectores de 1536 dimensiones. Los datos demo son ficticios.
 
+La app Flutter consulta `GET /api/machines` cuando se configura
+`RENTEK_API_BASE_URL`; guarda el último catálogo para uso sin conexión y muestra
+los datos demo locales si no se configura el API o aún no hay caché disponible.
+Para usar un teléfono físico, inicia el backend en la computadora y ejecuta
+Flutter con la IP local de esa computadora (no `localhost`):
+
+```powershell
+flutter run --dart-define=RENTEK_API_BASE_URL=http://192.168.1.25:3000/api
+```
+
+Reemplaza `192.168.1.25` por la IP de la computadora y permite el acceso al
+puerto 3000 en la red local. Para una versión de producción, usa una URL HTTPS.
+
 ### Integraciones externas
 
 - Google Routes requiere `GOOGLE_MAPS_API_KEY`. Sin clave, la cotización se
@@ -135,7 +148,8 @@ class FirebaseAuthService implements AuthService {
 En `main.dart`: `await Firebase.initializeApp(...)` y cambia `MockAuthService(storage)` por `FirebaseAuthService()`.
 Nota: `currentUser` debe seguir siendo síncrono, y `AuthVM` ya notifica al router al cambiar la sesión.
 
-Para el punto 3 (APIs), agrega `flutter pub add http` y un `services/machine_api.dart` que haga `GET` a tu backend/Firestore en lugar de `kMachines`.
+La app usa el API anterior para el catálogo; las reservas móviles siguen siendo
+pre-reservas locales y no crean órdenes en el backend.
 
 ## 6. Imágenes Pixabay
 La app busca fotos de maquinaria usando el endpoint REST de Pixabay (`https://pixabay.com/api/`).

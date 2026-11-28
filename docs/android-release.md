@@ -37,6 +37,10 @@ try {
 .\scripts\release-android.ps1
 ```
 
+For a release build, also provide the production HTTPS API URL with
+`-ApiBaseUrl https://api.example.com/api` or the `RENTEK_API_BASE_URL`
+environment variable. The script rejects non-HTTPS URLs.
+
 The script builds a minified, signed APK and AAB and copies them into
 `dist\v<version>\`. It increments the build number for local builds unless a
 number is provided with `-BuildNumber` or `BUILD_NUMBER`. GitHub Actions uses
@@ -46,6 +50,9 @@ its run number instead.
 
 Add these repository Actions secrets: `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`.
+Also add the Actions variable `RENTEK_API_BASE_URL` with the production HTTPS
+API base URL (for example `https://api.example.com/api`); the release workflow
+requires it and embeds it in both artifacts.
 Encode the keystore for the first secret without adding the resulting string to
 the repository:
 

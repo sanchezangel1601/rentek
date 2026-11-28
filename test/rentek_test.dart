@@ -8,6 +8,8 @@ import 'package:provider/provider.dart';
 import 'package:rentek/core/validators.dart';
 import 'package:rentek/models/machine.dart';
 import 'package:rentek/services/auth_service.dart';
+import 'package:rentek/services/machine_api_service.dart';
+import 'package:rentek/services/machine_catalog_repository.dart';
 import 'package:rentek/services/pixabay_service.dart';
 import 'package:rentek/services/storage_service.dart';
 import 'package:rentek/viewmodels/auth_vm.dart';
@@ -71,6 +73,85 @@ void main() {
       expect(vm.filtered.every((m) => m.brand == 'Bobcat'), isTrue);
       vm.setQuery('zzz');
       expect(vm.filtered, isEmpty);
+    });
+
+    test('el catálogo remoto se cachea y queda disponible sin conexión',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService(await SharedPreferences.getInstance());
+      final payload = jsonEncode([
+        {
+          'id': '30000000-0000-4000-8000-000000000002',
+          'code': 'RET-416',
+          'brand': 'Caterpillar',
+          'model': '416F2',
+          'name': 'Retroexcavadora 416F2',
+          'category': 'Retroexcavadora',
+          'specifications': {'operatingWeightTons': 8.5},
+          'rates': [
+            {'period': 'day', 'amount': '4200.00'}
+          ],
+        }
+      ]);
+      final onlineClient = MockClient((request) async {
+        expect(request.url.path, '/api/machines');
+        return http.Response(payload, 200);
+      });
+      final onlineRepository = MachineCatalogRepository(
+        api: MachineApiService(
+          baseUrl: 'https://rentek.test/api/',
+          client: onlineClient,
+        ),
+        storage: storage,
+      );
+
+      final online = await onlineRepository.load();
+      expect(online.source, CatalogSource.server);
+      expect(online.machines.single.id, '30000000-0000-4000-8000-000000000002');
+      expect(online.machines.single.brand, 'CAT');
+      expect(online.machines.single.pricePerDay, 4200);
+      expect(online.machines.single.operatorFee, 1500);
+      expect(online.machines.single.specs, ['8.5 ton']);
+      onlineClient.close();
+
+      final offlineClient = MockClient((_) async {
+        throw http.ClientException('offline');
+      });
+      final offlineRepository = MachineCatalogRepository(
+        api: MachineApiService(
+          baseUrl: 'https://rentek.test/api',
+          client: offlineClient,
+        ),
+        storage: storage,
+      );
+      final offline = await offlineRepository.load();
+
+      expect(offline.source, CatalogSource.cache);
+      expect(offline.warning, isNotNull);
+      expect(offline.machines.single.name, 'Retroexcavadora 416F2');
+      offlineClient.close();
+    });
+
+    test('el error del API se expone cuando no hay caché', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService(await SharedPreferences.getInstance());
+      final client = MockClient((_) async => http.Response('Error', 503));
+      final vm = CatalogVM(
+        machineRepository: MachineCatalogRepository(
+          api: MachineApiService(
+            baseUrl: 'https://rentek.test/api',
+            client: client,
+          ),
+          storage: storage,
+        ),
+      );
+
+      await vm.loadMachines();
+
+      expect(vm.catalogError, contains('HTTP 503'));
+      expect(vm.catalogSource, CatalogSource.demo);
+      expect(vm.filtered, kMachines);
+      client.close();
     });
 
     test('validadores', () {

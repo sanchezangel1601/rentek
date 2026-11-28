@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/router.dart';
 import 'core/theme.dart';
 import 'services/auth_service.dart';
+import 'services/machine_api_service.dart';
+import 'services/machine_catalog_repository.dart';
 import 'services/pixabay_service.dart';
 import 'services/permission_service.dart';
 import 'services/storage_service.dart';
@@ -24,6 +26,10 @@ Future<void> main() async {
       ChangeNotifierProvider(
         create: (_) => CatalogVM(
           imageService: PixabayService(storage: storage),
+          machineRepository: MachineCatalogRepository(
+            api: MachineApiService(),
+            storage: storage,
+          ),
         ),
       ),
       Provider(create: (_) => PermissionService()),
