@@ -59,7 +59,14 @@ class _CheckInViewState extends State<CheckInView> {
   }
 
   Future<void> _finish() async {
-    await context.read<RentalVM>().completeCheckIn(widget.rentalId);
+    try {
+      await context.read<RentalVM>().completeCheckIn(widget.rentalId);
+    } on RentalException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+      return;
+    }
     if (!mounted) return;
     context.go('/rentals');
   }
@@ -84,6 +91,10 @@ class _CheckInViewState extends State<CheckInView> {
               style: const TextStyle(fontWeight: FontWeight.w600)),
           Text('Acta fotográfica · ${rental.address}',
               style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          const Text(
+            'Las fotos y firmas solo están en este dispositivo; no se suben a Firebase.',
+            style: TextStyle(fontSize: 12, color: AppColors.muted),
+          ),
         ])),
         const SizedBox(height: 14),
         Row(children: [

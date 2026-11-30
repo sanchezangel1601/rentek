@@ -1,70 +1,86 @@
-import 'dart:convert';
-import 'package:crypto/crypto.dart';
-import 'storage_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthException implements Exception {
   final String message;
   AuthException(this.message);
 }
 
-/// Contrato de autenticación. Hoy: MockAuthService (local).
-/// Para producción crea FirebaseAuthService implements AuthService (ver README).
+/// Authentication contract backed by Firebase Authentication.
 abstract class AuthService {
+  String? get userId;
   String? get currentUser;
   String? get currentName;
+  Stream<String?> get userIdChanges;
   Future<void> login(String email, String password);
   Future<void> register(String name, String email, String password);
   Future<void> logout();
 }
 
-class MockAuthService implements AuthService {
-  final StorageService _s;
-  int _failed = 0; // bloqueo por fuerza bruta (OWASP M3)
-  MockAuthService(this._s);
+class FirebaseAuthService implements AuthService {
+  final FirebaseAuth _auth;
 
-  // La contraseña NUNCA se guarda en texto plano (OWASP M9).
-  String _hash(String email, String pass) =>
-      sha256.convert(utf8.encode('rentek:$email:$pass')).toString();
-
-  Map<String, dynamic> get _users =>
-      jsonDecode(_s.getString('users') ?? '{}') as Map<String, dynamic>;
+  FirebaseAuthService(this._auth);
 
   @override
-  String? get currentUser => _s.getString('session');
+  String? get userId => _auth.currentUser?.uid;
 
   @override
-  String? get currentName => _s.getString('session_name');
+  String? get currentUser => _auth.currentUser?.email;
+
+  @override
+  String? get currentName => _auth.currentUser?.displayName;
+
+  @override
+  Stream<String?> get userIdChanges =>
+      _auth.authStateChanges().map((user) => user?.uid).distinct();
 
   @override
   Future<void> login(String email, String password) async {
-    if (_failed >= 5) {
-      throw AuthException('Demasiados intentos. Intenta más tarde.');
+    try {
+      await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+    } on FirebaseAuthException catch (error) {
+      throw AuthException(_messageFor(error.code));
     }
-    final e = email.trim().toLowerCase();
-    final u = _users[e] as Map<String, dynamic>?;
-    if (u == null || u['h'] != _hash(e, password)) {
-      _failed++;
-      throw AuthException('Correo o contraseña incorrectos');
-    }
-    _failed = 0;
-    await _s.setString('session', e);
-    await _s.setString('session_name', u['n'] as String);
   }
 
   @override
   Future<void> register(String name, String email, String password) async {
-    final e = email.trim().toLowerCase();
-    final users = _users;
-    if (users.containsKey(e)) throw AuthException('Ese correo ya está registrado');
-    users[e] = {'h': _hash(e, password), 'n': name.trim()};
-    await _s.setString('users', jsonEncode(users));
-    await _s.setString('session', e);
-    await _s.setString('session_name', name.trim());
+    try {
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+      await credential.user?.updateDisplayName(name.trim());
+      await credential.user?.reload();
+    } on FirebaseAuthException catch (error) {
+      throw AuthException(_messageFor(error.code));
+    }
   }
 
   @override
   Future<void> logout() async {
-    await _s.remove('session');
-    await _s.remove('session_name');
+    try {
+      await _auth.signOut();
+    } on FirebaseAuthException catch (error) {
+      throw AuthException(_messageFor(error.code));
+    }
   }
+
+  String _messageFor(String code) => switch (code) {
+        'invalid-email' => 'El correo no tiene un formato válido.',
+        'invalid-credential' ||
+        'user-not-found' ||
+        'wrong-password' =>
+          'Correo o contraseña incorrectos.',
+        'email-already-in-use' => 'Ese correo ya está registrado.',
+        'weak-password' => 'La contraseña no cumple los requisitos.',
+        'network-request-failed' =>
+          'No se pudo conectar con Firebase. Revisa tu conexión.',
+        'too-many-requests' =>
+          'Demasiados intentos. Intenta de nuevo más tarde.',
+        _ => 'Firebase no pudo completar la autenticación ($code).',
+      };
 }

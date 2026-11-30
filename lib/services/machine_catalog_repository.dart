@@ -1,12 +1,21 @@
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../models/machine.dart';
-import 'machine_api_service.dart';
 import 'storage_service.dart';
 
-enum CatalogSource { demo, server, cache }
+enum CatalogSource { demo, firestore, cache }
+
+class MachineCatalogException implements Exception {
+  final String message;
+
+  const MachineCatalogException(this.message);
+
+  @override
+  String toString() => message;
+}
 
 class CatalogLoadResult {
   final List<Machine> machines;
@@ -23,38 +32,37 @@ class CatalogLoadResult {
 class MachineCatalogRepository {
   static const _cacheKey = 'machine_catalog_v1';
 
-  final MachineApiService _api;
   final StorageService _storage;
+  final FirebaseFirestore _firestore;
 
   MachineCatalogRepository({
-    required MachineApiService api,
+    required FirebaseFirestore firestore,
     required StorageService storage,
-  })  : _api = api,
+  })  : _firestore = firestore,
         _storage = storage;
 
-  bool get isApiConfigured => _api.isConfigured;
-
   Future<CatalogLoadResult> load() async {
-    if (!_api.isConfigured) {
-      return const CatalogLoadResult(
-        machines: kMachines,
-        source: CatalogSource.demo,
-      );
-    }
-
     try {
-      final rows = await _api.listMachines();
+      final snapshot = await _firestore.collection('machines').get();
+      final rows = snapshot.docs
+          .map((document) => {
+                ...document.data(),
+                'id': document.id,
+              })
+          .toList(growable: false);
       final machines = _mapMachines(rows);
       await _storage.setString(_cacheKey, jsonEncode(rows));
       return CatalogLoadResult(
         machines: machines,
-        source: CatalogSource.server,
+        source: CatalogSource.firestore,
       );
-    } on MachineApiException catch (error) {
-      return _loadCacheOrThrow(error.message);
+    } on FirebaseException catch (error) {
+      return _loadCacheOrThrow(
+        error.message ?? 'No se pudo cargar el catálogo de Firestore.',
+      );
     } on FormatException {
       return _loadCacheOrThrow(
-        'El servidor devolvió datos de maquinaria con formato inesperado.',
+        'Firestore devolvió datos de maquinaria con formato inesperado.',
       );
     }
   }
@@ -62,7 +70,7 @@ class MachineCatalogRepository {
   CatalogLoadResult _loadCacheOrThrow(String message) {
     final cachedJson = _storage.getString(_cacheKey);
     if (cachedJson == null) {
-      throw MachineApiException(message);
+      throw MachineCatalogException(message);
     }
 
     try {
@@ -83,7 +91,7 @@ class MachineCatalogRepository {
         warning: message,
       );
     } on FormatException {
-      throw MachineApiException(
+      throw MachineCatalogException(
         '$message La caché local del catálogo está dañada; vuelve a conectarte al servidor.',
       );
     }

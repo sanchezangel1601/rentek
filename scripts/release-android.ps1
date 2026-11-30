@@ -1,6 +1,5 @@
 param(
-    [string]$BuildNumber,
-    [string]$ApiBaseUrl
+    [string]$BuildNumber
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,22 +20,10 @@ foreach ($name in $requiredSigningVariables) {
 if (-not (Test-Path -LiteralPath $env:ANDROID_KEYSTORE_PATH -PathType Leaf)) {
     throw 'ANDROID_KEYSTORE_PATH does not point to an existing keystore file.'
 }
-if ([string]::IsNullOrWhiteSpace($ApiBaseUrl)) {
-    $ApiBaseUrl = $env:RENTEK_API_BASE_URL
+$googleServicesPath = Join-Path $projectRoot 'android\app\google-services.json'
+if (-not (Test-Path -LiteralPath $googleServicesPath -PathType Leaf)) {
+    throw 'Missing android\app\google-services.json. Run FlutterFire configure for this project first.'
 }
-if ([string]::IsNullOrWhiteSpace($ApiBaseUrl)) {
-    throw 'Set RENTEK_API_BASE_URL or pass -ApiBaseUrl with the production HTTPS API URL.'
-}
-try {
-    $apiUri = [Uri]::new($ApiBaseUrl)
-} catch [UriFormatException] {
-    throw 'ApiBaseUrl must be an absolute HTTPS URL.'
-}
-if (-not $apiUri.IsAbsoluteUri -or $apiUri.Scheme -ne 'https') {
-    throw 'ApiBaseUrl must be an absolute HTTPS URL.'
-}
-$ApiBaseUrl = $apiUri.AbsoluteUri.TrimEnd('/')
-
 $pubspecPath = Join-Path $projectRoot 'pubspec.yaml'
 $pubspec = [System.IO.File]::ReadAllText($pubspecPath, [System.Text.Encoding]::UTF8)
 if ($pubspec -notmatch '(?m)^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$') {
@@ -55,11 +42,9 @@ if ($BuildNumber -notmatch '^\d+$' -or [int]$BuildNumber -lt 1) {
     throw 'BuildNumber must be a positive integer.'
 }
 
-flutter build apk --release --build-number $BuildNumber `
-    "--dart-define=RENTEK_API_BASE_URL=$ApiBaseUrl"
+flutter build apk --release --build-number $BuildNumber
 if ($LASTEXITCODE -ne 0) { throw 'Signed APK build failed.' }
-flutter build appbundle --release --build-number $BuildNumber `
-    "--dart-define=RENTEK_API_BASE_URL=$ApiBaseUrl"
+flutter build appbundle --release --build-number $BuildNumber
 if ($LASTEXITCODE -ne 0) { throw 'Signed Android App Bundle build failed.' }
 
 $updatedPubspec = [regex]::Replace(

@@ -54,7 +54,11 @@ class _MachineDetailViewState extends State<MachineDetailView> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               ),
-            const Positioned(top: 12, left: 12, child: Tag('Inspeccionado')),
+            const Positioned(
+              top: 12,
+              left: 12,
+              child: Tag('Disponibilidad por confirmar'),
+            ),
             Positioned(
               right: 12,
               bottom: 12,
@@ -68,7 +72,7 @@ class _MachineDetailViewState extends State<MachineDetailView> {
                 child: const Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.bolt, size: 15, color: AppColors.green),
                   SizedBox(width: 4),
-                  Text('Disponible hoy',
+                  Text('Sujeto a confirmación',
                       style:
                           TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                 ]),
@@ -95,7 +99,7 @@ class _MachineDetailViewState extends State<MachineDetailView> {
             const _DetailRow(
                 icon: Icons.inventory_2_outlined,
                 title: 'Estado',
-                value: 'Inspeccionado'),
+                value: 'Por confirmar'),
             const _DetailRow(
                 icon: Icons.location_on_outlined,
                 title: 'Entrega',

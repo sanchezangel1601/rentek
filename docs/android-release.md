@@ -37,10 +37,6 @@ try {
 .\scripts\release-android.ps1
 ```
 
-For a release build, also provide the production HTTPS API URL with
-`-ApiBaseUrl https://api.example.com/api` or the `RENTEK_API_BASE_URL`
-environment variable. The script rejects non-HTTPS URLs.
-
 The script builds a minified, signed APK and AAB and copies them into
 `dist\v<version>\`. It increments the build number for local builds unless a
 number is provided with `-BuildNumber` or `BUILD_NUMBER`. GitHub Actions uses
@@ -49,20 +45,25 @@ its run number instead.
 ## GitHub Releases
 
 Add these repository Actions secrets: `ANDROID_KEYSTORE_BASE64`,
-`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`.
-Also add the Actions variable `RENTEK_API_BASE_URL` with the production HTTPS
-API base URL (for example `https://api.example.com/api`); the release workflow
-requires it and embeds it in both artifacts.
-Encode the keystore for the first secret without adding the resulting string to
-the repository:
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, and
+`ANDROID_GOOGLE_SERVICES_JSON_BASE64`.
+The app connects to the configured Firebase project; no API URL Actions
+variable is needed.
+Encode the keystore and the generated Android Firebase client configuration
+without adding either file or encoded value to the repository:
 
 ```powershell
 [Convert]::ToBase64String(
   [IO.File]::ReadAllBytes("$env:USERPROFILE\.android\rentek-upload.jks")
 )
+[Convert]::ToBase64String(
+  [IO.File]::ReadAllBytes("android\app\google-services.json")
+)
 ```
 
-Update `pubspec.yaml` and commit the change. To publish, configure the GitHub
+Commit `firebase.json`, `lib/firebase_options.dart`, and dependency manifest
+updates. Keep `android/app/google-services.json` out of Git; the release
+workflow restores it from the Actions secret. To publish, configure the GitHub
 `production` environment with required reviewers, then run **Actions → Android
 release → Run workflow** and enter the SemVer without `v` (for example
 `1.0.0`). The environment approval gates the job; after approval, it creates
@@ -79,10 +80,10 @@ git push origin v1.0.0
 The workflow checks the tag against `pubspec.yaml`, builds both signed
 artifacts, and publishes them with generated release notes and SHA-256
 checksums. GitHub Releases is the configured internal distribution channel.
-Firebase App Distribution and Play Console uploads are not enabled because
-their project/app identifiers and credentials have not been provided.
+Firebase App Distribution and Play Console uploads are not enabled.
 
 Before a public Play Store release, replace the current `com.example.rentek`
-Android application ID with the publisher's permanent unique ID. Changing it
-after the first store release creates a different app and prevents in-place
-upgrades.
+Android application ID with the publisher's permanent unique ID, register that
+ID in Firebase, rerun FlutterFire configuration, and update the generated
+Google services secret. Changing the ID after the first store release creates
+a different app and prevents in-place upgrades.

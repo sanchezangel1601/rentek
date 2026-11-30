@@ -31,8 +31,8 @@ class _LoginViewState extends State<LoginView> {
     context.read<AuthVM>().login(_email.text, _pass.text); // el router redirige
   }
 
-  void _soon() => ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Disponible al conectar Firebase Auth')));
+  void _soon() => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('El acceso con Google y SMS todavía no está habilitado')));
 
   @override
   Widget build(BuildContext context) {
@@ -44,51 +44,78 @@ class _LoginViewState extends State<LoginView> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Form(
-              key: _form,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(Icons.location_on, color: AppColors.amberDark, size: 18),
-                  Text(' Mérida, Yucatán'),
-                ]),
-                const SizedBox(height: 24),
-                Text('Bienvenido a Rentek', style: heading(28), textAlign: TextAlign.center),
-                const SizedBox(height: 6),
-                const Text('Maquinaria pesada a tu alcance',
-                    textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
-                const SizedBox(height: 28),
-                AppField(controller: _email, label: 'Correo electrónico', icon: Icons.person,
-                    keyboard: TextInputType.emailAddress, validator: Validators.email),
-                AppField(
-                  controller: _pass, label: 'Contraseña', icon: Icons.lock, obscure: _hide,
-                  validator: (v) => Validators.required(v, 'Ingresa tu contraseña'),
-                  suffix: IconButton(
-                    icon: Icon(_hide ? Icons.visibility : Icons.visibility_off),
-                    onPressed: () => setState(() => _hide = !_hide),
-                  ),
-                ),
-                if (auth.error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(auth.error!, style: const TextStyle(color: AppColors.error)),
-                  ),
-                AppButton('Iniciar sesión', icon: Icons.arrow_forward,
-                    loading: auth.loading, onPressed: _submit),
-                const SizedBox(height: 20),
-                const Center(child: Text('o continúa con', style: TextStyle(color: AppColors.muted))),
-                const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(child: OutlinedButton.icon(
-                      onPressed: _soon, icon: const Icon(Icons.g_mobiledata), label: const Text('Google'))),
-                  const SizedBox(width: 12),
-                  Expanded(child: OutlinedButton.icon(
-                      onPressed: _soon, icon: const Icon(Icons.sms), label: const Text('SMS'))),
-                ]),
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: () => context.go('/register'),
-                  child: const Text('¿No tienes cuenta? Regístrate aquí'),
-                ),
-              ]),
+                key: _form,
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.location_on,
+                                color: AppColors.amberDark, size: 18),
+                            Text(' Mérida, Yucatán'),
+                          ]),
+                      const SizedBox(height: 24),
+                      Text('Bienvenido a Rentek',
+                          style: heading(28), textAlign: TextAlign.center),
+                      const SizedBox(height: 6),
+                      const Text('Maquinaria pesada a tu alcance',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.muted)),
+                      const SizedBox(height: 28),
+                      AppField(
+                          controller: _email,
+                          label: 'Correo electrónico',
+                          icon: Icons.person,
+                          keyboard: TextInputType.emailAddress,
+                          validator: Validators.email),
+                      AppField(
+                        controller: _pass,
+                        label: 'Contraseña',
+                        icon: Icons.lock,
+                        obscure: _hide,
+                        validator: (v) =>
+                            Validators.required(v, 'Ingresa tu contraseña'),
+                        suffix: IconButton(
+                          icon: Icon(
+                              _hide ? Icons.visibility : Icons.visibility_off),
+                          onPressed: () => setState(() => _hide = !_hide),
+                        ),
+                      ),
+                      if (auth.error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(auth.error!,
+                              style: const TextStyle(color: AppColors.error)),
+                        ),
+                      AppButton('Iniciar sesión',
+                          icon: Icons.arrow_forward,
+                          loading: auth.loading,
+                          onPressed: _submit),
+                      const SizedBox(height: 20),
+                      const Center(
+                          child: Text('o continúa con',
+                              style: TextStyle(color: AppColors.muted))),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Expanded(
+                            child: OutlinedButton.icon(
+                                onPressed: _soon,
+                                icon: const Icon(Icons.g_mobiledata),
+                                label: const Text('Google'))),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: OutlinedButton.icon(
+                                onPressed: _soon,
+                                icon: const Icon(Icons.sms),
+                                label: const Text('SMS'))),
+                      ]),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: () => context.go('/register'),
+                        child: const Text('¿No tienes cuenta? Regístrate aquí'),
+                      ),
+                    ]),
               ),
             ),
           ),

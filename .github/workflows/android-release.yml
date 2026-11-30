@@ -36,8 +36,6 @@ jobs:
           cache: true
 
       - name: Validate release version
-        env:
-          RENTEK_API_BASE_URL: ${{ vars.RENTEK_API_BASE_URL }}
         shell: bash
         run: |
           version="${RELEASE_VERSION#v}"
@@ -50,11 +48,6 @@ jobs:
             echo "Release $version does not match pubspec.yaml version $pubspec_version."
             exit 1
           fi
-          if [[ ! "$RENTEK_API_BASE_URL" =~ ^https://[^[:space:]]+$ ]]; then
-            echo "Set the RENTEK_API_BASE_URL Actions variable to the production HTTPS API URL."
-            exit 1
-          fi
-
       - name: Create approved release tag
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -71,15 +64,21 @@ jobs:
       - name: Restore Android signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing ANDROID_KEYSTORE_BASE64 secret." && exit 1)
+          test -n "$ANDROID_GOOGLE_SERVICES_JSON_BASE64" || (echo "Missing ANDROID_GOOGLE_SERVICES_JSON_BASE64 secret." && exit 1)
           test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Missing ANDROID_KEYSTORE_PASSWORD secret." && exit 1)
           test -n "$ANDROID_KEY_ALIAS" || (echo "Missing ANDROID_KEY_ALIAS secret." && exit 1)
           test -n "$ANDROID_KEY_PASSWORD" || (echo "Missing ANDROID_KEY_PASSWORD secret." && exit 1)
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/rentek-release.jks"
+          echo "$ANDROID_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          test -f firebase.json || (echo "Commit firebase.json before releasing." && exit 1)
+          firebase_project_id="$(jq -er '.flutter.platforms.android.default.projectId' firebase.json)"
+          jq -e --arg project_id "$firebase_project_id" '.project_info.project_id == $project_id' android/app/google-services.json > /dev/null
 
       - name: Build signed APK and AAB
         env:
@@ -87,13 +86,10 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          RENTEK_API_BASE_URL: ${{ vars.RENTEK_API_BASE_URL }}
         run: |
           flutter pub get
-          flutter build apk --release --build-number "$GITHUB_RUN_NUMBER" \
-            "--dart-define=RENTEK_API_BASE_URL=$RENTEK_API_BASE_URL"
-          flutter build appbundle --release --build-number "$GITHUB_RUN_NUMBER" \
-            "--dart-define=RENTEK_API_BASE_URL=$RENTEK_API_BASE_URL"
+          flutter build apk --release --build-number "$GITHUB_RUN_NUMBER"
+          flutter build appbundle --release --build-number "$GITHUB_RUN_NUMBER"
 
       - name: Prepare release files
         shell: bash

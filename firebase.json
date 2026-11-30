@@ -1,0 +1,29 @@
+{
+  "firestore": [
+    {
+      "database": "(default)",
+      "rules": "firestore.rules"
+    }
+  ],
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "rentek-7d5aa",
+          "appId": "1:705332679299:android:51ed04a7530dd7ca1841b6",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "rentek-7d5aa",
+          "configurations": {
+            "android": "1:705332679299:android:51ed04a7530dd7ca1841b6",
+            "ios": "1:705332679299:ios:4a7c65c577f35ea51841b6",
+            "web": "1:705332679299:web:5cb6c61ba168a5db1841b6"
+          }
+        }
+      }
+    }
+  }
+}

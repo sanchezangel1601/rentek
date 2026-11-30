@@ -41,14 +41,22 @@ class _BookingViewState extends State<BookingView> {
 
   Future<void> _confirm(Machine m) async {
     if (!_form.currentState!.validate()) return;
-    await context.read<RentalVM>().create(
-        machine: m,
-        withOperator: _operator,
-        days: _days,
-        address: _addr.text.trim());
+    try {
+      await context.read<RentalVM>().create(
+          machine: m,
+          withOperator: _operator,
+          days: _days,
+          address: _addr.text.trim());
+    } on RentalException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+      return;
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Pre-reserva creada. Un asesor confirmará tu entrega.')));
+        content: Text(
+            'Solicitud guardada. Un asesor confirmará tu disponibilidad.')));
     context.go('/rentals');
   }
 
@@ -78,12 +86,12 @@ class _BookingViewState extends State<BookingView> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                    const Tag('Unidad inspeccionada'),
+                    const Tag('Equipo del catálogo'),
                     Text(m.name, style: heading(17)),
                     Text(m.specs.join(' • '),
                         style: const TextStyle(color: AppColors.muted)),
                     const SizedBox(height: 4),
-                    const Text('Disponibilidad estimada: hoy',
+                    const Text('Disponibilidad sujeta a confirmación',
                         style: TextStyle(fontSize: 12)),
                   ])),
             ])),
@@ -96,7 +104,7 @@ class _BookingViewState extends State<BookingView> {
                 'Zona de entrega: Mérida, Yucatán (<4 h)',
                 style: TextStyle(fontWeight: FontWeight.w600),
               )),
-              Tag('Disponible', color: AppColors.green),
+              Tag('Por confirmar', color: AppColors.amberDark),
             ]),
             const SizedBox(height: 8),
             Container(
@@ -162,15 +170,19 @@ class _BookingViewState extends State<BookingView> {
                 _row('Operador certificado', mxn(m.operatorFee * _days)),
               _row('Traslado en Mérida', 'Incluido'),
               const Divider(),
-              _row('Total estimado', mxn(m.totalFor(_days, _operator)),
+              _row('Estimado (sujeto a confirmación)',
+                  mxn(m.totalFor(_days, _operator)),
                   bold: true),
               const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Pago al confirmar entrega',
-                      style: TextStyle(fontSize: 12, color: AppColors.muted))),
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'No es una cotización confirmada ni un cobro.',
+                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+              ),
             ])),
             const SizedBox(height: 16),
-            AppButton('Confirmar pre-reserva',
+            AppButton('Enviar solicitud de renta',
                 icon: Icons.check_circle, onPressed: () => _confirm(m)),
           ]),
         ),

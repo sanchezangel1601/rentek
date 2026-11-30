@@ -1,0 +1,55 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /machines/{machineId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /users/{userId}/rentals/{rentalId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && exists(/databases/$(database)/documents/machines/$(request.resource.data.machineId))
+        && request.resource.data.keys().hasOnly([
+          'id',
+          'machineId',
+          'address',
+          'withOperator',
+          'days',
+          'total',
+          'step',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'id',
+          'machineId',
+          'address',
+          'withOperator',
+          'days',
+          'total',
+          'step',
+          'createdAt'
+        ])
+        && request.resource.data.id == rentalId
+        && request.resource.data.machineId is string
+        && request.resource.data.address is string
+        && request.resource.data.address.size() > 0
+        && request.resource.data.address.size() <= 300
+        && request.resource.data.withOperator is bool
+        && request.resource.data.days is int
+        && request.resource.data.days >= 1
+        && request.resource.data.days <= 30
+        && request.resource.data.total is int
+        && request.resource.data.total >= 0
+        && request.resource.data.step == 1
+        && request.resource.data.createdAt is timestamp;
+      allow update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['step'])
+        && request.resource.data.step == 4;
+      allow delete: if false;
+    }
+  }
+}

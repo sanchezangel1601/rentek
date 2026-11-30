@@ -9,7 +9,7 @@ import '../viewmodels/catalog_vm.dart';
 import '../viewmodels/rental_vm.dart';
 import '../widgets/common.dart';
 
-/// Mis Rentas con seguimiento (mapa simulado) y progreso de despacho.
+/// Solicitudes de renta almacenadas en Firestore.
 class RentalsView extends StatelessWidget {
   const RentalsView({super.key});
 
@@ -27,6 +27,14 @@ class RentalsView extends StatelessWidget {
             Tab(text: 'Historial (${vm.history.length})')
           ],
         ),
+        if (vm.error != null)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(
+              'No se pudieron sincronizar tus rentas: ${vm.error}',
+              style: const TextStyle(color: AppColors.error),
+            ),
+          ),
         Expanded(
           child: TabBarView(children: [
             _list(context, vm.active,
@@ -54,23 +62,6 @@ class _EmptyRentals extends StatelessWidget {
   final bool canPreview;
   const _EmptyRentals({required this.message, required this.canPreview});
 
-  Future<void> _createPreview(BuildContext context) async {
-    final rental = await context.read<RentalVM>().create(
-          machine: context.read<CatalogVM>().machineForId('cat416'),
-          withOperator: false,
-          days: 1,
-          address: 'Av. Periférico Norte km 14, Mérida',
-        );
-    if (!context.mounted) return;
-    context.go('/rentals');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-          content: Text(
-        'Renta ${rental.id} de demostración local; no es una reserva real.',
-      )),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => Center(
         child: SingleChildScrollView(
@@ -81,12 +72,6 @@ class _EmptyRentals extends StatelessWidget {
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
             if (canPreview) ...[
-              const SizedBox(height: 16),
-              AppButton(
-                'Ver renta de demostración',
-                icon: Icons.visibility,
-                onPressed: () => _createPreview(context),
-              ),
               const SizedBox(height: 8),
               TextButton(
                 onPressed: () => context.go('/quote'),
@@ -102,14 +87,15 @@ class _RentalCard extends StatelessWidget {
   final Rental r;
   const _RentalCard(this.r);
 
-  static const _steps = ['Patio', 'En tránsito', 'Llegada', 'Check-in'];
+  static const _steps = ['Solicitud', 'En tránsito', 'Llegada', 'Check-in'];
 
   Future<void> _myLocation(BuildContext context) async {
     final ok = await context.read<PermissionService>().location();
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content:
-            Text(ok ? 'Ubicación activada' : 'Permiso de ubicación denegado')));
+        content: Text(ok
+            ? 'Permiso concedido. La app aún no recibe el GPS de la maquinaria.'
+            : 'Permiso de ubicación denegado')));
   }
 
   @override
@@ -122,12 +108,15 @@ class _RentalCard extends StatelessWidget {
           Row(children: [
             Text(r.id, style: heading(16)),
             const Spacer(),
-            Tag(r.completed ? 'Entrega validada' : 'ETA 38 min',
+            Tag(
+                r.completed
+                    ? 'Check-in local registrado'
+                    : 'Seguimiento de demostración',
                 color: r.completed ? AppColors.green : AppColors.amberDark),
           ]),
           Text(m.name, style: const TextStyle(color: AppColors.muted)),
           const SizedBox(height: 8),
-          const Tag('Ruta estimada · mapa ilustrativo',
+          const Tag('Ruta ilustrativa · sin GPS de maquinaria',
               color: AppColors.amberDark),
           const SizedBox(height: 12),
           if (!r.completed)
@@ -165,7 +154,7 @@ class _RentalCard extends StatelessWidget {
             OutlinedButton.icon(
                 onPressed: () => _myLocation(context),
                 icon: const Icon(Icons.my_location),
-                label: const Text('Activar mi ubicación')),
+                label: const Text('Comprobar permiso de ubicación')),
             const SizedBox(height: 8),
             AppButton('Validar estado de entrega (Check-in)',
                 icon: Icons.add_a_photo,

@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import '../models/machine.dart';
-import '../services/machine_api_service.dart';
 import '../services/machine_catalog_repository.dart';
 import '../services/pixabay_service.dart';
 
@@ -35,8 +34,7 @@ class CatalogVM extends ChangeNotifier {
     return ['Todos', ...available];
   }
 
-  bool get canRetryCatalog =>
-      _machineRepository?.isApiConfigured == true && !machinesLoading;
+  bool get canRetryCatalog => _machineRepository != null && !machinesLoading;
 
   List<Machine> get filtered {
     final q = _query.toLowerCase();
@@ -51,6 +49,7 @@ class CatalogVM extends ChangeNotifier {
   JobTask? get task =>
       _taskId == null ? null : kTasks.firstWhere((t) => t.id == _taskId);
   Machine? get recommended {
+    if (catalogError != null) return null;
     final selectedTask = task;
     if (selectedTask == null) return null;
     for (final machine in _machines) {
@@ -63,7 +62,10 @@ class CatalogVM extends ChangeNotifier {
     for (final machine in _machines) {
       if (machine.id == id) return machine;
     }
-    return machineById(id);
+    if (catalogError == null && catalogSource == CatalogSource.demo) {
+      return machineById(id);
+    }
+    throw StateError('No se encontró el equipo $id en el catálogo cargado.');
   }
 
   Future<void> loadMachines({bool retry = false}) async {
@@ -83,7 +85,7 @@ class CatalogVM extends ChangeNotifier {
       catalogSource = result.source;
       catalogError = result.warning;
       _machinesLoaded = true;
-    } on MachineApiException catch (error) {
+    } on MachineCatalogException catch (error) {
       catalogError = error.message;
       _machinesLoaded = true;
     } finally {

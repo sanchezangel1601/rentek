@@ -55,14 +55,15 @@ class _CatalogViewState extends State<CatalogView> {
         ]),
       ),
       const SizedBox(height: 10),
-      const Tag('Patio Mérida: unidades inspeccionadas • Entrega <4h',
+      const Tag('Cobertura estimada: Mérida • Sujeto a confirmación',
           color: AppColors.green),
       if (vm.machinesLoading)
         const Padding(
           padding: EdgeInsets.only(top: 10),
           child: LinearProgressIndicator(minHeight: 2),
         ),
-      if (vm.catalogSource == CatalogSource.server && vm.catalogError == null)
+      if (vm.catalogSource == CatalogSource.firestore &&
+          vm.catalogError == null)
         const Padding(
           padding: EdgeInsets.only(top: 8),
           child: Tag('Catálogo actualizado desde el servidor',
@@ -82,7 +83,7 @@ class _CatalogViewState extends State<CatalogView> {
           child: Text(
             vm.catalogError == null
                 ? 'Catálogo local de demostración.'
-                : 'No se pudo cargar el catálogo del servidor; se muestran datos locales de demostración. ${vm.catalogError}',
+                : 'No se pudo cargar Firestore; se muestran datos locales de demostración. ${vm.catalogError}',
             style: const TextStyle(fontSize: 11, color: AppColors.muted),
           ),
         ),

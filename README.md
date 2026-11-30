@@ -33,18 +33,28 @@ PostgreSQL escucha solo en localhost. Las migraciones crean las tablas B2B,
 maquinaria/tarifas, reservas con restricción de traslapes, cotizaciones,
 logística y vectores de 1536 dimensiones. Los datos demo son ficticios.
 
-La app Flutter consulta `GET /api/machines` cuando se configura
-`RENTEK_API_BASE_URL`; guarda el último catálogo para uso sin conexión y muestra
-los datos demo locales si no se configura el API o aún no hay caché disponible.
-Para usar un teléfono físico, inicia el backend en la computadora y ejecuta
-Flutter con la IP local de esa computadora (no `localhost`):
+La app móvil está integrada con Firebase Authentication y Cloud Firestore del
+proyecto `rentek-7d5aa`; PostgreSQL y NestJS siguen siendo la base/API del
+portal web. Firebase Console muestra la base `default`, pero está vacía; el CLI
+la identifica como Firestore Native Enterprise. La publicación de reglas sigue
+bloqueada: Firebase CLI intenta crear `(default)` y recibe HTTP 403 de
+facturación aunque el listado del proyecto muestra esa base. No se habilitó
+facturación ni se alteraron datos. Hasta resolver el despliegue de reglas,
+cargar el catálogo y probar la app, las operaciones remotas no están listas
+para producción.
 
-```powershell
-flutter run --dart-define=RENTEK_API_BASE_URL=http://192.168.1.25:3000/api
-```
+La app espera una colección `machines`. Cada documento debe incluir `name`,
+`brand`, `category`, `specifications` (mapa) y `rates` (lista de mapas con
+`period` y `amount`; incluir una tarifa `day`). `operatorFee` es opcional; si
+falta, se muestra la tarifa demo de la app. El ID del documento se usa como ID
+del equipo. Las reglas permiten lectura pública del catálogo y prohíben que la
+app cliente escriba o modifique maquinaria.
 
-Reemplaza `192.168.1.25` por la IP de la computadora y permite el acceso al
-puerto 3000 en la red local. Para una versión de producción, usa una URL HTTPS.
+Las solicitudes se guardan en `users/{uid}/rentals`; cada usuario solo puede
+leer sus propias solicitudes. El check-in actual solo actualiza el estado. Las
+fotos y firmas todavía permanecen en el dispositivo y no se suben a Firebase
+Storage. La validación de disponibilidad y la confirmación de una renta real
+siguen fuera de la app móvil.
 
 ### Integraciones externas
 
@@ -75,20 +85,10 @@ flutter pub get
 flutter run
 flutter test
 ```
-**Permisos** (obligatorio, añádelos tras `flutter create`):
-
-`android/app/src/main/AndroidManifest.xml`, dentro de `<manifest>`:
-```xml
-<uses-permission android:name="android.permission.INTERNET"/>
-<uses-permission android:name="android.permission.CAMERA"/>
-<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
-<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-```
-`ios/Runner/Info.plist`:
-```xml
-<key>NSCameraUsageDescription</key><string>Para el acta fotográfica de entrega</string>
-<key>NSLocationWhenInUseUsageDescription</key><string>Para el seguimiento GPS de tu renta</string>
-```
+Los permisos de Internet, cámara y ubicación de Android están declarados en
+`android/app/src/main/AndroidManifest.xml`; los permisos de cámara y ubicación
+de iOS están descritos en `ios/Runner/Info.plist`. La ubicación se solicita,
+pero todavía no se obtiene ni se usa para rastrear maquinaria.
 
 ## 2. Pantallas (Stitch → Flutter)
 | Stitch | Archivo |
@@ -103,20 +103,23 @@ flutter test
 | DESIGN.md | `core/theme.dart` |
 
 ## 3. Mapa contra los puntos del PDF
-| # PDF | Dónde está |
+| # PDF | Estado actual |
 |---|---|
-| 1 Arquitectura * | **MVVM + Provider**: `models/`, `views/`, `viewmodels/` (ChangeNotifier), `services/` |
-| 2 Almacenamiento | `services/storage_service.dart` (SharedPreferences): sesión, usuarios, rentas y caché de imágenes |
-| 3 APIs / red | Búsqueda de imágenes Pixabay con caché de 24 h; la API de inventario de maquinaria sigue pendiente |
-| 4 Theming, rutas, componentes | `core/theme.dart`, `core/router.dart` (go_router), `widgets/common.dart`, inyección con `MultiProvider` en `main.dart` |
-| 5 Seguridad | Hash SHA-256 de contraseña, validación de entradas (`core/validators.dart`), bloqueo tras 5 intentos fallidos, rutas protegidas con `redirect`, imágenes a calidad 70 sin guardar en galería |
-| 6 Testing | `test/rentek_test.dart`: 4 pruebas unitarias + 1 de widget |
-| 7 Permisos | `services/permission_service.dart`: cámara (check-in) y ubicación (rentas) |
-| 8 Versiones | `version: MAJOR.MINOR.PATCH+BUILD` en `pubspec.yaml`; GitHub Actions usa un build number incremental |
-| 9 Liberación * | APK/AAB firmado y minificado con los secretos de firma fuera del código |
-| 10 Distribución | GitHub Releases con APK, AAB, notas y checksums |
+| 1 Arquitectura * | Implementada: **MVVM + Provider** en `models/`, `views/`, `viewmodels/` y `services/`. |
+| 2 Almacenamiento | La base Firestore `default` existe, pero está vacía; falta cargar el catálogo y confirmar reglas/acceso. SharedPreferences conserva caché local. Las rentas no se sincronizan con PostgreSQL. |
+| 3 APIs / red | Firebase Auth/Firestore y Pixabay integrados en la app; PostgreSQL/NestJS queda para el portal web. El acceso móvil a Firestore aún no se ha verificado. |
+| 4 Theming, rutas, componentes | Implementados en `core/theme.dart`, `core/router.dart`, `widgets/` y `MultiProvider` en `main.dart`. |
+| 5 Seguridad | Auth y reglas Firestore están implementadas en código; las reglas no están desplegadas. No hay auditoría OWASP formal. |
+| 6 Testing | Hay pruebas unitarias/de widgets móviles y pruebas del backend; falta una suite de integración móvil de los flujos completos. |
+| 7 Permisos | Cámara y ubicación declaradas/solicitadas. La posición no se obtiene y el GPS de maquinaria es ilustrativo. |
+| 8 Versiones | SemVer y build number en `pubspec.yaml`; el workflow usa el número de ejecución de Actions. |
+| 9 Liberación * | **Pendiente**: el script y workflow para APK/AAB firmado existen, pero no hay keystore/secretos ni artefactos firmados comprobados. |
+| 10 Distribución | GitHub Releases está configurado como canal, pero no se verificó una release publicada. |
 
-Elige para el documento: los obligatorios (1 y 9) + 3 más. Los más completos aquí: **4, 5 y 7** (o 2 y 6).
+**La rúbrica aún no está completa:** los puntos 1 y 9 son obligatorios y el 9
+no se cumple hasta generar un APK/AAB firmado. La evaluación detallada,
+conclusiones y referencias está en
+[`docs/evaluacion-tecnica.md`](docs/evaluacion-tecnica.md).
 
 ## 4. Publicación Android
 
@@ -124,32 +127,39 @@ Consulta [`docs/android-release.md`](docs/android-release.md) para crear y
 proteger la llave, configurar secretos locales/GitHub, ejecutar el build
 firmado, etiquetar una versión aprobada y publicar APK/AAB.
 
-## 5. Firebase Auth y API (para subir de nivel)
-```bash
-flutter pub add firebase_core firebase_auth
-dart pub global activate flutterfire_cli && flutterfire configure
-```
-```dart
-class FirebaseAuthService implements AuthService {
-  final _a = FirebaseAuth.instance;
-  @override String? get currentUser => _a.currentUser?.email;
-  @override String? get currentName => _a.currentUser?.displayName;
-  @override Future<void> login(String e, String p) async {
-    try { await _a.signInWithEmailAndPassword(email: e.trim(), password: p); }
-    on FirebaseAuthException { throw AuthException('Correo o contraseña incorrectos'); }
-  }
-  @override Future<void> register(String n, String e, String p) async {
-    final c = await _a.createUserWithEmailAndPassword(email: e.trim(), password: p);
-    await c.user?.updateDisplayName(n);
-  }
-  @override Future<void> logout() => _a.signOut();
-}
-```
-En `main.dart`: `await Firebase.initializeApp(...)` y cambia `MockAuthService(storage)` por `FirebaseAuthService()`.
-Nota: `currentUser` debe seguir siendo síncrono, y `AuthVM` ya notifica al router al cambiar la sesión.
+## 5. Firebase Auth y Firestore
 
-La app usa el API anterior para el catálogo; las reservas móviles siguen siendo
-pre-reservas locales y no crean órdenes en el backend.
+La app ya inicializa Firebase y usa Firebase Authentication para registro,
+inicio y cierre de sesión con correo y contraseña. Habilita **Email/Password**
+en Firebase Console → Authentication → Sign-in method. El acceso con Google y
+SMS aún no está habilitado.
+
+La app consulta `machines` y guarda solicitudes en
+`users/{uid}/rentals`. Publica las reglas con Firebase CLI después de revisarlas:
+
+```powershell
+firebase deploy --only firestore:rules --project rentek-7d5aa
+```
+
+Firebase Console muestra una base `default` sin colecciones; `firebase
+firestore:databases:list` la identifica como Firestore Native Enterprise. Sin
+embargo, `firebase deploy --only firestore:rules` devuelve HTTP 403 al intentar
+crear esa base incluso después de especificar `(default)` en `firebase.json`.
+Revisa en Firebase Console la base, la pestaña **Seguridad** y la cuenta/proyecto
+Firebase seleccionado antes de habilitar facturación o cambiar la edición. No
+se habilitó facturación ni se alteraron datos.
+
+Los documentos de catálogo deben cargarse en Firestore antes de que aparezca el
+inventario real; si la colección está vacía o inaccesible, la app muestra el
+catálogo demo o la última copia local. La base PostgreSQL del backend web no se
+migra automáticamente a Firestore. Las solicitudes móviles no crean ni
+confirman registros en PostgreSQL.
+
+Para regenerar las opciones de plataforma:
+
+```powershell
+flutterfire configure --project=rentek-7d5aa --platforms=android,ios,web
+```
 
 ## 6. Imágenes Pixabay
 La app busca fotos de maquinaria usando el endpoint REST de Pixabay (`https://pixabay.com/api/`).

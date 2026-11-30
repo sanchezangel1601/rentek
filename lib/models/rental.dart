@@ -11,19 +11,28 @@ class Rental {
     required this.withOperator,
     required this.days,
     required this.total,
-    this.step = 2,
+    this.step = 1,
   });
 
   bool get completed => step >= 4;
 
   Map<String, dynamic> toJson() => {
-        'id': id, 'machineId': machineId, 'address': address,
-        'withOperator': withOperator, 'days': days, 'total': total, 'step': step,
+        'id': id,
+        'machineId': machineId,
+        'address': address,
+        'withOperator': withOperator,
+        'days': days,
+        'total': total,
+        'step': step,
       };
 
   factory Rental.fromJson(Map<String, dynamic> j) => Rental(
-        id: j['id'], machineId: j['machineId'], address: j['address'],
-        withOperator: j['withOperator'], days: j['days'], total: j['total'],
+        id: j['id'],
+        machineId: j['machineId'],
+        address: j['address'],
+        withOperator: j['withOperator'],
+        days: j['days'],
+        total: j['total'],
         step: j['step'],
       );
 }

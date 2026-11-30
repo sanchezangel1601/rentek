@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/router.dart';
 import 'core/theme.dart';
+import 'firebase_options.dart';
 import 'services/auth_service.dart';
-import 'services/machine_api_service.dart';
 import 'services/machine_catalog_repository.dart';
 import 'services/pixabay_service.dart';
 import 'services/permission_service.dart';
@@ -16,18 +19,25 @@ import 'viewmodels/rental_vm.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
   final storage = StorageService(await SharedPreferences.getInstance());
-  final auth = AuthVM(MockAuthService(storage)); // cambia por Firebase en prod
-  final rentals = RentalVM(storage)..load();
+  final auth = AuthVM(FirebaseAuthService(FirebaseAuth.instance));
+  final firestore = FirebaseFirestore.instance;
+  final rentals = RentalVM(firestore: firestore, storage: storage);
   runApp(MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: auth),
-      ChangeNotifierProvider.value(value: rentals),
+      ChangeNotifierProxyProvider<AuthVM, RentalVM>(
+        create: (_) => rentals,
+        update: (_, auth, rentals) => rentals!..setUser(auth.userId),
+      ),
       ChangeNotifierProvider(
         create: (_) => CatalogVM(
           imageService: PixabayService(storage: storage),
           machineRepository: MachineCatalogRepository(
-            api: MachineApiService(),
+            firestore: firestore,
             storage: storage,
           ),
         ),

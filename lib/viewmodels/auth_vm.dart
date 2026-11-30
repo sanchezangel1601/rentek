@@ -1,14 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../services/auth_service.dart';
 
 class AuthVM extends ChangeNotifier {
   final AuthService _svc;
-  AuthVM(this._svc);
+  late final StreamSubscription<String?> _authSubscription;
+
+  AuthVM(this._svc) {
+    _authSubscription = _svc.userIdChanges.listen((_) => notifyListeners());
+  }
 
   bool loading = false;
   String? error;
 
-  bool get isLoggedIn => _svc.currentUser != null;
+  bool get isLoggedIn => _svc.userId != null;
+  String? get userId => _svc.userId;
   String get email => _svc.currentUser ?? '';
   String get name => _svc.currentName ?? '';
 
@@ -17,8 +25,20 @@ class AuthVM extends ChangeNotifier {
       _run(() => _svc.register(n, e, p));
 
   Future<void> logout() async {
-    await _svc.logout();
-    notifyListeners();
+    error = null;
+    try {
+      await _svc.logout();
+    } on AuthException catch (exception) {
+      error = exception.message;
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription.cancel();
+    super.dispose();
   }
 
   Future<bool> _run(Future<void> Function() f) async {
@@ -27,16 +47,13 @@ class AuthVM extends ChangeNotifier {
     notifyListeners();
     try {
       await f();
-      loading = false;
-      notifyListeners();
       return true;
     } on AuthException catch (e) {
       error = e.message;
-    } catch (_) {
-      error = 'Error inesperado';
+    } finally {
+      loading = false;
+      notifyListeners();
     }
-    loading = false;
-    notifyListeners();
     return false;
   }
 }
